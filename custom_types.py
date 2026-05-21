@@ -1,6 +1,16 @@
 import pydantic
 
 
+class GuardrailViolation(pydantic.BaseModel):
+    rule: str
+    message: str
+
+
+class GuardrailResult(pydantic.BaseModel):
+    passed: bool
+    violations: list[GuardrailViolation] = []
+
+
 class RAGContext(pydantic.BaseModel):
     source: str
     chunk_index: int
@@ -34,6 +44,9 @@ class RAGQueryResult(pydantic.BaseModel):
     num_contexts: int
     retrieval_queries: list[str]
     enough_context: bool
+    guardrails_passed: bool = True
+    guardrail_violations: list[str] = pydantic.Field(default_factory=list)
+    request_id: str | None = None
 
 
 class IngestRequest(pydantic.BaseModel):
@@ -43,12 +56,29 @@ class IngestRequest(pydantic.BaseModel):
 
 class QueryRequest(pydantic.BaseModel):
     question: str
-    top_k: int = 5
+    top_k: int = pydantic.Field(default=5, ge=1, le=20)
 
 
 class IngestResponse(pydantic.BaseModel):
     event_ids: list[str]
+    request_id: str
 
 
 class QueryResponse(pydantic.BaseModel):
     event_ids: list[str]
+    request_id: str
+
+
+class GuardrailErrorResponse(pydantic.BaseModel):
+    detail: str
+    violations: list[GuardrailViolation]
+    request_id: str
+
+
+class HealthResponse(pydantic.BaseModel):
+    status: str
+    qdrant: str
+
+
+class MetricsResponse(pydantic.BaseModel):
+    counters: dict[str, int]
